@@ -73,7 +73,7 @@ Yes, byte for byte.
 
 ## Not supported
 
-Regional variants are recognised but not normalised.
+Only gzip files and the tar archives inside them are read.
 
 ## Reporting issues
 
