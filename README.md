@@ -1,35 +1,23 @@
 # wezix
 
-Lint-style gzip watch checks for archives, implemented in Python with zero dependencies.
+Small Python command for bounce class across email addresses and headers, written so the output can be committed and diffed.
 
-Gzip watch checks for archives (python, single file, no dependencies)
+wezix - bounce class for email addresses and headers, in Python
 
 
 ## Documentation
 
 - [Usage guide](./USAGE.md): commands, flags and exit codes
 - [Design notes](./DESIGN.md): scope and the decisions behind the output format
-- [FAQ](./FAQ.md): common questions about gzip watch
+- [FAQ](./FAQ.md): common questions about bounce class
 - [Changelog](./CHANGELOG.md): what changed in each release
 - [Examples](./EXAMPLES.md): sample inputs and the reports they produce
 - [Releases](https://github.com/tahuq/wezix/releases) and [wiki](https://github.com/tahuq/wezix/wiki)
 
-## The problem
-
-What goes wrong in practice: timestamps in zip have two-second resolution and no time zone; and separately, a small archive can expand to a huge size (decompression bombs).
-
-## Setup
+## Running it
 
 ```sh
-pip install git+https://github.com/tahuq/wezix
-```
-
-Zero dependencies; requires Python 3.10 or newer.
-
-## Quick start
-
-```sh
-python -m wezix sample.zip
+python -m wezix sample.email
 ```
 
 From code:
@@ -37,70 +25,78 @@ From code:
 ```python
 from main import run
 
-code = run(["--json", "sample.zip"])
+code = run(["--write", "sample.email"])
 raise SystemExit(code)
 ```
 
-Returns 0 if nothing was found, 1 if any check failed, 2 if the input could not be read.
+Exit codes: 0 clean, 1 findings, 2 unreadable input.
 
-## Command-line options
+## Motivation
+
+Background. Plus addressing (user+tag) is supported by many providers but not all. On top of that, display names with commas must be quoted.
+
+## Getting it
+
+```sh
+pip install git+https://github.com/tahuq/wezix
+```
+
+Single file, standard library only. Works on Python 3.10 or newer.
+
+## What it catches
+
+- Header lines must be folded under 998 characters.
+- The local part is case-sensitive by spec but almost never in practice.
+- A valid syntax says nothing about whether the mailbox exists.
+
+## Flags
 
 | Option | Effect |
 |---|---|
-| `--apply` | write fixes to a new file |
-| `--stop` | halt after the first failing check |
-| `--first N` | check only the first N entrys |
-| `--json` | emit a JSON array of findings |
-| `--from-stdin` | take input on standard input |
+| `-` | read from stdin |
+| `--write` | save a repaired copy as <input>.fixed |
+| `--limit N` | inspect at most N addresss |
+| `--fail-fast` | stop at the first finding |
 
-## Checks
+## Known gaps
 
-- Entries with ../ in the name can write outside the target directory (zip slip).
-- Tar stores Unix permissions and owners that zip usually does not.
-- The central directory at the end of a zip is the authoritative index.
+Speed is secondary to correct, repeatable results.
 
-## Common questions
+## Questions
 
-**CI friendly?**
-Yes; exit status plus optional JSON.
+**Will it modify my email addresses and headers?**
+No. `--write` creates a separate file and leaves the original alone.
 
-**Does it touch the original archives?**
-Never. Fixes, if requested, go to a new file.
-
-**Same input, same output?**
-Yes, byte for byte.
+**Is the ordering deterministic?**
+Findings are ordered by position, then by rule name.
 
 
-## Not supported
+## Helping out
 
-Only gzip files and the tar archives inside them are read.
+Patches with a fixture are easy to merge.
 
-## Reporting issues
+## Notes on email addresses and headers
 
-Open an issue with the smallest entry that shows the problem.
+Plus addressing (user+tag) is supported by many providers but not all. Display names with commas must be quoted. Header lines must be folded under 998 characters. The local part is case-sensitive by spec but almost never in practice. A valid syntax says nothing about whether the mailbox exists. Internationalized addresses need SMTPUTF8 support end to end.
 
-## Reference
-
-Timestamps in zip have two-second resolution and no time zone. A small archive can expand to a huge size (decompression bombs). Entries with ../ in the name can write outside the target directory (zip slip). Tar stores Unix permissions and owners that zip usually does not. The central directory at the end of a zip is the authoritative index. ZIP file names have no fixed encoding unless the UTF-8 flag is set.
-
-## Example run
+## Sample output
 
 ```
-[WARN] wezix entry=1 timestamps in zip have two-second resolution and no time zon
-[OK] wezix entry=2 a small archive can expand to a huge size (decompression bom
-[WARN] wezix entry=3 entries with ../ in the name can write outside the target di
-[WARN] wezix entry=4 tar stores Unix permissions and owners that zip usually does
-[FIXABLE] wezix entry=5 the central directory at the end of a zip is the authoritati
+wezix [note] address #1: plus addressing (user+tag) is supported by many providers bu
+wezix [note] address #2: display names with commas must be quoted
+wezix [repair] address #3: header lines must be folded under 998 characters
+wezix [pass] address #4: the local part is case-sensitive by spec but almost never in
+wezix [note] address #5: a valid syntax says nothing about whether the mailbox exists
 ```
 
-## How it is tested
+## Tests
 
-Tests run every check against small inputs and compare the result with a golden file. Regressions get a new golden file.
+Each rule has a fixture under tests/ and an expected report; the runner diffs them exactly. A fixed bug gets a new fixture.
 
-## Principles
+## Choices made
 
-Everything is a command-line option. Stable ordering of results. Fails closed; options open it up.
+Output is ordered and reproducible. Ambiguity is reported, never guessed. Findings go to stdout, diagnostics to stderr.
 
-## Releases
+## History
 
-- 0.1.0 published as a GitHub release.
+- v0.1.0: initial tagged release.
